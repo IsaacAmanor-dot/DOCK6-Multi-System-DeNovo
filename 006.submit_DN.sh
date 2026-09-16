@@ -5,13 +5,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/000.config.sh"
 
-MAX_SYSTEMS="${1:-}"
-
-if [[ ! -s "${SYSTEM_LIST}" ]]; then
-    echo "Missing ${SYSTEM_LIST}"
-    echo "Run 001.discover_inputs.sh first."
-    exit 1
-fi
+TASKS_PER_NODE=40
+MAX_NODES="${1:-4}"
 
 if [[ ! -s "${TASK_LIST}" ]]; then
     echo "Missing ${TASK_LIST}"
@@ -29,35 +24,34 @@ if [[ ! -s "${WORK_ROOT}/005.run_DN_systems.slurm" ]]; then
     exit 1
 fi
 
-if [[ -n "${MAX_SYSTEMS}" ]] \
-    && ! [[ "${MAX_SYSTEMS}" =~ ^[1-9][0-9]*$ ]]; then
-    echo "ERROR: Maximum concurrent systems must be a positive integer."
+if ! [[ "${MAX_NODES}" =~ ^[1-9][0-9]*$ ]]; then
+    echo "ERROR: Maximum concurrent nodes must be a positive integer."
     exit 1
 fi
 
 mkdir -p "${LOG_DIR}"
+mkdir -p "${LOG_DIR}/chunks"
 
-N_SYSTEMS=$(grep -cve '^[[:space:]]*$' "${SYSTEM_LIST}")
 N_TASKS=$(awk 'END {print NR - 1}' "${TASK_LIST}")
 
-if [[ "${N_SYSTEMS}" -lt 1 ]]; then
-    echo "ERROR: No receptor systems were found."
+if [[ "${N_TASKS}" -lt 1 ]]; then
+    echo "ERROR: No DN calculations were found."
     exit 1
 fi
 
-ARRAY_SPEC="1-${N_SYSTEMS}"
+N_CHUNKS=$(( (N_TASKS + TASKS_PER_NODE - 1) / TASKS_PER_NODE ))
 
-if [[ -n "${MAX_SYSTEMS}" ]]; then
-    ARRAY_SPEC="${ARRAY_SPEC}%${MAX_SYSTEMS}"
-fi
+ARRAY_SPEC="1-${N_CHUNKS}%${MAX_NODES}"
 
-echo "Systems: ${N_SYSTEMS}"
 echo "DN calculations: ${N_TASKS}"
+echo "Calculations per node: ${TASKS_PER_NODE}"
+echo "Required node chunks: ${N_CHUNKS}"
+echo "Maximum concurrent nodes: ${MAX_NODES}"
 echo "SLURM array: ${ARRAY_SPEC}"
 echo
 
 sbatch \
     --array="${ARRAY_SPEC}" \
     --output="${LOG_DIR}/DN_%A_%a.out" \
-    --export="ALL,WORKFLOW_DIR=${WORK_ROOT}" \
+    --export="ALL,WORKFLOW_DIR=${WORK_ROOT},TASKS_PER_NODE=${TASKS_PER_NODE}" \
     "${WORK_ROOT}/005.run_DN_systems.slurm"

@@ -78,7 +78,7 @@ dn_prune_individual_torsions                              yes
 dn_prune_combined_torsions                                yes
 dn_random_root_selection                                  no
 dn_mol_wt_cutoff_type                                     soft
-dn_upper_constraint_mol_wt                                1000
+dn_upper_constraint_mol_wt                                700
 dn_lower_constraint_mol_wt                                0.0
 dn_mol_wt_std_dev                                         35.0
 dn_constraint_rot_bon                                     15
@@ -134,7 +134,7 @@ descriptor_grid_score_vdw_scale                           1
 descriptor_grid_score_es_scale                            1
 descriptor_grid_score_grid_prefix                         ${GRID_PREFIX}
 descriptor_hms_score_ref_filename                         ${HMS_REF_FILE}
-descriptor_hms_score_matching_coeff                       -1
+descriptor_hms_score_matching_coeff                       -2
 descriptor_hms_score_rmsd_coeff                           1
 descriptor_weight_grid_score                              1
 descriptor_weight_hms_score                               1

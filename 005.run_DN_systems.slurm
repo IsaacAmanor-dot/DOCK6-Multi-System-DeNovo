@@ -1,9 +1,10 @@
 #!/bin/bash
+
 #SBATCH --partition=rn-long-40core
-#SBATCH --time=120:00:00
+#SBATCH --time=8-00:00:00
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=5
+#SBATCH --cpus-per-task=40
 #SBATCH --job-name=DN_data
 
 set -uo pipefail
@@ -12,16 +13,10 @@ WORKFLOW_DIR="${WORKFLOW_DIR:-${SLURM_SUBMIT_DIR:-$(pwd)}}"
 source "${WORKFLOW_DIR}/000.config.sh"
 
 ARRAY_ID="${SLURM_ARRAY_TASK_ID:-}"
+TASKS_PER_NODE="${TASKS_PER_NODE:-40}"
 
 if [[ -z "${ARRAY_ID}" ]]; then
     echo "ERROR: No SLURM array task ID was detected."
-    echo "Submit this script as a SLURM array job."
-    exit 1
-fi
-
-if [[ ! -s "${SYSTEM_LIST}" ]]; then
-    echo "ERROR: System list not found:"
-    echo "${SYSTEM_LIST}"
     exit 1
 fi
 
@@ -31,51 +26,41 @@ if [[ ! -s "${TASK_LIST}" ]]; then
     exit 1
 fi
 
-SYSTEM=$(sed -n "${ARRAY_ID}p" "${SYSTEM_LIST}")
+START_TASK=$(( (ARRAY_ID - 1) * TASKS_PER_NODE + 1 ))
+END_TASK=$(( ARRAY_ID * TASKS_PER_NODE ))
 
-if [[ -z "${SYSTEM}" ]]; then
-    echo "ERROR: Could not determine system for array task ${ARRAY_ID}"
+TOTAL_TASKS=$(awk 'END {print NR - 1}' "${TASK_LIST}")
+
+if [[ "${END_TASK}" -gt "${TOTAL_TASKS}" ]]; then
+    END_TASK="${TOTAL_TASKS}"
+fi
+
+if [[ "${START_TASK}" -gt "${TOTAL_TASKS}" ]]; then
+    echo "ERROR: Array element ${ARRAY_ID} has no assigned tasks."
     exit 1
 fi
 
-SYSTEM_RUN_DIR="${RUN_DIR}/${SYSTEM}"
-SYSTEM_OUT="${SYSTEM_RUN_DIR}/system.out"
+CHUNK_DIR="${LOG_DIR}/chunks"
+mkdir -p "${CHUNK_DIR}"
 
-mkdir -p "${SYSTEM_RUN_DIR}"
+CHUNK_OUT="${CHUNK_DIR}/chunk_${ARRAY_ID}.out"
 
-: > "${SYSTEM_OUT}"
+: > "${CHUNK_OUT}"
 
-exec > >(tee -a "${SYSTEM_OUT}") 2>&1
+exec > >(tee -a "${CHUNK_OUT}") 2>&1
 
-echo "Starting system: ${SYSTEM}"
-echo "Array task: ${ARRAY_ID}"
 echo "SLURM job: ${SLURM_JOB_ID:-unknown}"
+echo "Array element: ${ARRAY_ID}"
 echo "Node: $(hostname)"
 echo "CPUs allocated: ${SLURM_CPUS_PER_TASK:-1}"
-echo
-
-mapfile -t TASK_IDS < <(
-    awk -F '\t' -v SYS="${SYSTEM}" '
-        NR > 1 && $2 == SYS {
-            print $1
-        }
-    ' "${TASK_LIST}"
-)
-
-N_TASKS=${#TASK_IDS[@]}
-
-if [[ "${N_TASKS}" -eq 0 ]]; then
-    echo "ERROR: No DN calculations found for ${SYSTEM}"
-    exit 1
-fi
-
-echo "Anchor calculations for ${SYSTEM}: ${N_TASKS}"
+echo "Tasks per node: ${TASKS_PER_NODE}"
+echo "Task range: ${START_TASK}-${END_TASK}"
 echo
 
 PIDS=()
 ACTIVE_TASKS=()
 
-for TASK_ID in "${TASK_IDS[@]}"; do
+for ((TASK_ID=START_TASK; TASK_ID<=END_TASK; TASK_ID++)); do
     echo "Launching task ${TASK_ID}"
 
     bash "${WORKFLOW_DIR}/004.run_one_task.slurm" "${TASK_ID}" &
@@ -84,8 +69,10 @@ for TASK_ID in "${TASK_IDS[@]}"; do
     ACTIVE_TASKS+=("${TASK_ID}")
 done
 
+N_LAUNCHED=${#PIDS[@]}
+
 echo
-echo "All ${N_TASKS} anchor calculations launched concurrently."
+echo "Launched ${N_LAUNCHED} DN calculations concurrently on $(hostname)."
 echo
 
 FAILURES=0
@@ -103,8 +90,8 @@ for I in "${!PIDS[@]}"; do
 done
 
 echo
-echo "Finished system: ${SYSTEM}"
-echo "Anchor calculations: ${N_TASKS}"
+echo "Finished array element: ${ARRAY_ID}"
+echo "Tasks launched: ${N_LAUNCHED}"
 echo "Failed calculations: ${FAILURES}"
 
 if [[ "${FAILURES}" -gt 0 ]]; then

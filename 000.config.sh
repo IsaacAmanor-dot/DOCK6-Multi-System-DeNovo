@@ -14,7 +14,7 @@ WORK_ROOT="${CONFIG_DIR}"
 # Example:
 # SYSTEM_ROOT="/path/to/receptor/systems"
 
-SYSTEM_ROOT=""
+SYSTEM_ROOT="/gpfs/projects/rizzo/iamanor/Systems_and_Library_Files/001_Systems_Files/004_One_System"
 
 # Anchor library
 
@@ -22,7 +22,7 @@ SYSTEM_ROOT=""
 # Example:
 # ANCHOR_ROOT="/path/to/anchor/library"
 
-ANCHOR_ROOT=""
+ANCHOR_ROOT="/gpfs/projects/rizzo/iamanor/DOCK6_Development/Dynamics_Referencing/for_isaac/Dynamic_Reference_for_Isaac/anchors/"
 
 # DOCK6.13 installation
 
@@ -30,7 +30,7 @@ ANCHOR_ROOT=""
 # Example:
 # DOCK_ROOT="/path/to/dock6.13"
 
-DOCK_ROOT=""
+DOCK_ROOT="/gpfs/projects/rizzo/iamanor/my_build/dock6.13"
 
 DOCK_BIN="${DOCK_ROOT}/bin/dock6"
 DOCK_PARAMS="${DOCK_ROOT}/parameters"
@@ -50,7 +50,7 @@ FLEX_DRIVE_FILE="${DOCK_PARAMS}/flex_drive.tbl"
 # Example:
 # DN_LIBRARY_ROOT="/path/to/DOCK6.13_Library"
 
-DN_LIBRARY_ROOT=""
+DN_LIBRARY_ROOT="/gpfs/projects/rizzo/iamanor/Systems_and_Library_Files/003_Libraries/DOCK_DN_Generic_Library/DOCK6.13_Library"
 
 SCAFFOLD_LIBRARY="${DN_LIBRARY_ROOT}/fraglib_scaffold.mol2"
 LINKER_LIBRARY="${DN_LIBRARY_ROOT}/fraglib_linker.mol2"
