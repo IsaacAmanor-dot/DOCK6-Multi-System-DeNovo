@@ -56,9 +56,9 @@ dn_torenv_table                                           ${TORENV_TABLE}
 dn_bias_torsions                                          no
 dn_name_identifier                                        denovo
 dn_sampling_method                                        graph
-dn_graph_max_picks                                        50
-dn_graph_breadth                                          5
-dn_graph_depth                                            3
+dn_graph_max_picks                                        30
+dn_graph_breadth                                          3
+dn_graph_depth                                            2
 dn_graph_temperature                                      100.0
 dn_bias_with_fragments                                    no
 dn_pruning_conformer_score_cutoff                         100.0
@@ -83,8 +83,8 @@ dn_heur_unmatched_num                                     1
 dn_heur_matched_rmsd                                      2.0
 dn_unique_anchors                                         ${EXPECTED_ANCHORS}
 dn_max_grow_layers                                        9
-dn_max_root_size                                          50
-dn_max_layer_size                                         50
+dn_max_root_size                                          25
+dn_max_layer_size                                         25
 dn_max_current_aps                                        5
 dn_max_scaffolds_per_layer                                1
 dn_max_successful_att_per_root                            50000
