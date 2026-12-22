@@ -22,7 +22,7 @@ The preparation step validates the receptor, scoring files, libraries, executabl
 
 DOCK6 internally sorts the candidate fragments and retains at most 382. If the libraries contain more than 382 fragments, the selected anchors are a subset.
 
-The production job uses extended-40core for seven days, requesting one CPU and 32 GB. One serial DOCK process does not automatically use all 40 cores.
+The production job reserves one exclusive extended-40core node for seven days. SLURM --mem=0 grants access to all memory allocated on the node. DOCK6 remains one serial process; exclusive node allocation does not parallelize it.
 
 ## Monitoring
 

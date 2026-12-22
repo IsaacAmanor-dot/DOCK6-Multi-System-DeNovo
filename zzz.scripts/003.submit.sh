@@ -25,8 +25,8 @@ args=(
     --time="${SLURM_TIME}"
     --nodes=1
     --ntasks=1
-    --cpus-per-task="${SLURM_CPUS}"
-    --mem="${SLURM_MEM}"
+    --exclusive
+    --mem=0
     --job-name=VoxBirch_DN382
     --output="${RUN_DIR}/slurm/DN_%j.out"
     --export="ALL,WORK_ROOT=${WORK_ROOT}"
