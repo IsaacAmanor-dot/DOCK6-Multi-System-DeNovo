@@ -1,294 +1,63 @@
-# Multi-System DOCK6.13 De Novo Data Generation
+# VoxBirch: Single-System De Novo Dataset
 
-This repository contains a workflow for large-scale **DOCK6.13 De Novo molecular generation** across multiple receptor systems and anchor fragments.
+This workflow uses one receptor (1O86) and one DOCK6 process to seed de novo growth with up to 382 automatically selected fragments.
 
-The workflow systematically generates molecules for receptor-anchor combinations using a common De Novo protocol. Receptor-specific and anchor-specific parameters are assigned automatically, allowing the same molecular generation procedure to be applied across the complete input set.
+No user-specified anchor MOL2 file is used, and no separate calculation per anchor is launched.
 
-The resulting molecules are collected into a multi-MOL2 dataset for downstream molecular similarity, clustering, and chemical-space analyses.
+## Configuration
 
-## Scientific Workflow
+All scientific, path, SLURM, and analysis settings are in `000.config.sh`.
 
-Each independent De Novo calculation corresponds to a single:
+The scientific input follows Vox_DN.in, with `dn_unique_anchors 382`.
 
-```text
-receptor system + anchor fragment
-```
-
-For each calculation, the workflow automatically assigns the appropriate:
-
-```text
-dn_fraglib_anchor_file
-receptor_site_file
-descriptor_grid_score_grid_prefix
-```
-
-The remaining DOCK6.13 De Novo parameters are maintained consistently across calculations.
-
-This produces a systematic set of independently generated molecular populations in which the receptor environment and starting anchor are varied while the underlying De Novo generation protocol remains fixed.
-
-## Workflow Scripts
-
-### `000.config.sh`
-
-Defines the input locations and computational settings used throughout the workflow.
-
-This includes the locations of:
-
-- receptor systems
-- anchor fragments
-- DOCK6.13
-- De Novo fragment libraries
-- DOCK6.13 parameter files
-- generated calculation data
-
-The workflow scripts obtain their common configuration from this file.
-
-### `001.discover_inputs.sh`
-
-Discovers the receptor systems and anchor fragments available for the calculation.
-
-The discovered inputs are recorded in:
-
-```text
-state/systems.txt
-state/anchors.txt
-```
-
-The script also verifies that the molecular, receptor, library, parameter, and executable files required for the De Novo calculations are available.
-
-### `002.setup_DN_runs.sh`
-
-Generates a DOCK6.13 De Novo input file for every receptor-anchor combination.
-
-Each calculation receives an independent:
-
-```text
-DN.in
-```
-
-The appropriate anchor fragment, receptor spheres, and receptor grid prefix are inserted automatically while maintaining the common De Novo protocol.
-
-### `003.make_task_list.sh`
-
-Constructs the complete calculation table:
-
-```text
-state/tasks.tsv
-```
-
-Each entry identifies one receptor-anchor De Novo calculation and its corresponding calculation directory.
-
-### `004.run_one_task.sh`
-
-Executes one calculation from the task table.
-
-Usage:
+## Prepare and submit
 
 ```bash
-bash 004.run_one_task.sh TASK_ID
+bash zzz.scripts/001.prepare.sh
+bash zzz.scripts/003.submit.sh --dry-run
+bash zzz.scripts/003.submit.sh
 ```
 
-For example:
+The preparation step validates the receptor, scoring files, libraries, executable, and fragment count.
+
+DOCK6 internally sorts the candidate fragments and retains at most 382. If the libraries contain more than 382 fragments, the selected anchors are a subset.
+
+The production job uses extended-40core for seven days, requesting one CPU and 32 GB. One serial DOCK process does not automatically use all 40 cores.
+
+## Monitoring
 
 ```bash
-bash 004.run_one_task.sh 1
+bash zzz.scripts/004.check.sh
 ```
 
-Each calculation is executed as an independent serial DOCK6.13 process.
+A `.success` marker is written only after a zero-exit DOCK run with a nonempty completed MOL2.
 
-Existing valid molecular outputs are recognized so that completed calculations are not unnecessarily repeated.
+DOCK appends to its output. Do not relaunch against an existing calculation directory.
 
-### `005.run_DN_systems.slurm`
-
-Executes the receptor-specific production calculations through SLURM.
-
-Each array task corresponds to one receptor system, with independent anchor calculations distributed across the allocated computational resources.
-
-This script is invoked by the submission script.
-
-### `006.submit_DN.sh`
-
-Submits the complete set of receptor-anchor calculations.
-
-Usage:
+## KDE analysis
 
 ```bash
-bash 006.submit_DN.sh
+bash zzz.scripts/006.submit_analysis.sh
 ```
 
-The number of receptor systems is determined from the discovered system list.
+The analysis writes:
 
-### `007.check_DN_results.sh`
+- zzz.analysis/molecule_descriptors.csv
+- zzz.analysis/summary.json
+- zzz.analysis/plot/molecular_weight_KDE.png
+- zzz.analysis/plot/grid_score_KDE.png
+- zzz.analysis/plot/hms_score_KDE.png
 
-Evaluates the completion status of all calculations.
+Per-molecule values are extracted from the MOL2 comment records when available.
 
-Usage:
+The KDE plots use reproducibly sampled values while processing the full molecule file without loading it all into memory.
 
-```bash
-bash 007.check_DN_results.sh
-```
+If Grid or HMS score fields are absent, the analysis reports the missing fields instead of inventing values. A rescoring step may then be needed.
 
-Each calculation is classified as:
+## Scientific considerations
 
-```text
-SUCCESS
-FAILED
-MISSING
-```
+A seven-day walltime does not guarantee completion of all 382 anchors.
 
-The results are recorded in:
+In-run duplicate pruning does not guarantee global chemical uniqueness.
 
-```text
-state/status.tsv
-```
-
-The script also determines the number of molecules generated by the completed calculations.
-
-### `008.concatenate_results.sh`
-
-Collects the valid molecular outputs from the completed De Novo calculations.
-
-Usage:
-
-```bash
-bash 008.concatenate_results.sh
-```
-
-The molecules are concatenated into:
-
-```text
-combined/All_DN_Generated.mol2
-```
-
-A corresponding provenance table is generated as:
-
-```text
-combined/All_DN_Generated_manifest.tsv
-```
-
-The manifest records the receptor system, anchor fragment, number of molecules, molecule index range, and source calculation associated with each contribution to the combined dataset.
-
-## Running the Workflow
-
-Configure the required paths and calculation settings in:
-
-```text
-000.config.sh
-```
-
-Discover and validate the receptor systems and anchor fragments:
-
-```bash
-bash 001.discover_inputs.sh
-```
-
-Generate the receptor-anchor De Novo input files:
-
-```bash
-bash 002.setup_DN_runs.sh
-```
-
-Construct the calculation task table:
-
-```bash
-bash 003.make_task_list.sh
-```
-
-A single calculation can be executed first to validate the generated input:
-
-```bash
-bash 004.run_one_task.sh 1
-```
-
-Submit the complete calculation set:
-
-```bash
-bash 006.submit_DN.sh
-```
-
-After the calculations have completed, evaluate the results:
-
-```bash
-bash 007.check_DN_results.sh
-```
-
-Incomplete calculations can be resubmitted using:
-
-```bash
-bash 006.submit_DN.sh
-```
-
-Calculations with existing valid molecular outputs are skipped automatically.
-
-After the required calculations have completed, construct the final molecular dataset:
-
-```bash
-bash 008.concatenate_results.sh
-```
-
-## Complete Execution Sequence
-
-```bash
-bash 001.discover_inputs.sh
-bash 002.setup_DN_runs.sh
-bash 003.make_task_list.sh
-bash 004.run_one_task.sh 1
-bash 006.submit_DN.sh
-bash 007.check_DN_results.sh
-bash 008.concatenate_results.sh
-```
-
-## Calculation Outputs
-
-Each individual De Novo calculation produces:
-
-```text
-DN.in
-DN.out
-DOCK_DN.denovo_build.mol2
-```
-
-The molecular output:
-
-```text
-DOCK_DN.denovo_build.mol2
-```
-
-contains the molecules generated for a specific receptor-anchor calculation.
-
-The workflow records the complete calculation status in:
-
-```text
-state/status.tsv
-```
-
-## Combined Molecular Dataset
-
-Successful molecular outputs are collected into:
-
-```text
-combined/All_DN_Generated.mol2
-```
-
-This multi-MOL2 file represents the combined molecular population generated across the receptor-anchor calculations.
-
-The provenance of the combined molecules is maintained in:
-
-```text
-combined/All_DN_Generated_manifest.tsv
-```
-
-allowing sections of the final molecular dataset to be traced to their originating receptor and anchor calculations.
-
-## Downstream Analysis
-
-The combined molecular dataset can be used for subsequent analysis of generated chemical space, including:
-
-- molecular similarity analysis
-- molecular clustering
-- molecular diversity analysis
-- Similarity Island analysis
-- receptor-dependent molecular-space comparison
-- anchor-dependent molecular-space comparison
-
-The workflow therefore provides a reproducible approach for generating structured De Novo molecular datasets across multiple receptor environments and starting anchor fragments.
+The HMS RMSD coefficient is a scoring parameter and does not enforce the proposed 5-6 Angstrom spatial-closeness criterion.

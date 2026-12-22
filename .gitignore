@@ -1,24 +1,8 @@
-# Generated DOCK calculations
-runs/
-
-# SLURM logs
-logs/
-
-# Generated workflow state
-state/
-
-# Combined molecular datasets
-combined/
-
-# DOCK output files
+# Generated calculations and analyses
+zzz.results/
+zzz.analysis/
+__pycache__/
+*.pyc
 *.out
-
-# Temporary files
 *.tmp
-*.swp
-
-# macOS
 .DS_Store
-
-# Standalone De Novo input template
-DN.in
